@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - role: string (required, 'admin' or 'user')
+    //   - balance: number (required)
+    //   - referralCode: string (required)
+    //   - referredBy: string (optional)
+    //   - hasReceivedWelcomeBonus: bool (optional)
+    //
+    // Collection: notifications
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required)
+    //   - message: string (required)
+    //   - type: string (required, 'success', 'error', 'info')
+    //   - read: bool (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: topups
+    // Fields:
+    //   - amountUSD: number (required)
+    //   - amountGDS: number (required)
+    //   - method: string (required)
+    //   - status: string (required)
+    //   - proofBase64: string (optional)
+    //   - userId: string (required)
+    //   - userEmail: string (optional)
+    //   - phoneNumber: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: training
+    // Fields:
+    //   - title: string (required)
+    //   - videoUrl: string (required)
+    //   - description: string (optional)
+    //   - thumbnailUrl: string (optional)
+    //   - order: number (optional)
+    //
+    // Collection: tickets
+    // Fields:
+    //   - userId: string (required)
+    //   - userEmail: string (required)
+    //   - subject: string (required)
+    //   - message: string (required)
+    //   - status: string (required, 'open', 'closed')
+    //   - createdAt: timestamp (required)
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "jsdea062@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidTopup(data) {
+      return data.amountUSD is number && data.amountUSD > 0 &&
+             data.amountGDS is number && data.amountGDS > 0 &&
+             data.method in ['MonCash', 'NatCash', 'PayPal', 'Binance', 'USDT'] &&
+             data.status in ['pending', 'completed', 'rejected'] &&
+             data.userId == request.auth.uid &&
+             data.phoneNumber is string && data.phoneNumber.size() > 0;
+    }
+
+    function isValidTicket(data) {
+      return data.userId == request.auth.uid &&
+             data.userEmail is string && data.userEmail.size() > 0 &&
+             data.subject is string && data.subject.size() > 0 && data.subject.size() < 200 &&
+             data.message is string && data.message.size() > 0 && data.message.size() < 2000 &&
+             data.status in ['open', 'closed'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && 
+        request.resource.data.role == 'user' && 
+        isOwner(userId) && 
+        request.resource.data.balance == 0 &&
+        request.resource.data.referralCode is string;
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referredBy', 'hasReceivedWelcomeBonus']));
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAdmin();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin();
+    }
+
+    match /topups/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidTopup(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /training/{videoId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin();
+    }
+
+    match /tickets/{ticketId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidTicket(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

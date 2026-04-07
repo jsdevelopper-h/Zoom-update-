@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "TopupRequest": {
+      "title": "Topup Request",
+      "description": "A request for a top-up service.",
+      "type": "object",
+      "properties": {
+        "amountUSD": { "type": "number", "description": "Amount in USD" },
+        "amountGDS": { "type": "number", "description": "Amount in GDS (calculated)" },
+        "method": { "type": "string", "enum": ["MonCash", "NatCash", "PayPal", "Binance", "USDT"] },
+        "status": { "type": "string", "enum": ["pending", "completed", "rejected"] },
+        "proofBase64": { "type": "string", "description": "Base64 encoded screenshot of payment" },
+        "userId": { "type": "string", "description": "UID of the user who made the request" },
+        "userEmail": { "type": "string", "description": "Email of the user" },
+        "phoneNumber": { "type": "string", "description": "Phone number to recharge" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["amountUSD", "amountGDS", "method", "status", "userId", "phoneNumber", "createdAt"]
+    },
+    "TrainingVideo": {
+      "title": "Training Video",
+      "description": "A video for the training section.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["title", "videoUrl"]
+    },
+    "User": {
+      "title": "User Profile",
+      "description": "User profile information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "balance": { "type": "number", "description": "User credit balance" },
+        "referralCode": { "type": "string", "description": "Unique referral code for this user" },
+        "referredBy": { "type": "string", "description": "UID of the user who referred this user" },
+        "hasReceivedWelcomeBonus": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "role", "balance", "referralCode"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A notification for the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["success", "error", "info"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "read", "createdAt"]
+    },
+    "Ticket": {
+      "title": "Support Ticket",
+      "description": "A support ticket created by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/topups/{requestId}": {
+      "schema": "TopupRequest",
+      "description": "Collection of top-up requests."
+    },
+    "/training/{videoId}": {
+      "schema": "TrainingVideo",
+      "description": "Collection of training videos."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data."
+    },
+    "/notifications/{notifId}": {
+      "schema": "Notification",
+      "description": "User notifications."
+    },
+    "/tickets/{ticketId}": {
+      "schema": "Ticket",
+      "description": "Collection of support tickets."
+    }
+  }
+}
